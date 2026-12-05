@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Emilia’s Dino Escape</title>
+<style>
+:root{color-scheme:dark;--text:#fff8e4;--dim:#b8c5a6;--lime:#e4ff83;--ink:#131f15;--line:#cfe9b733;--glass:#132318e8}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#1a3225;color:var(--text);font:500 15px/1.45 system-ui,sans-serif}
+[hidden]{display:none!important}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#07150c86,transparent 23%,transparent 73%,#06140dcc),linear-gradient(90deg,#0d241640,transparent 38%)}
+body[data-state="intro"] .shade{background:linear-gradient(90deg,#081a11f2 0%,#0b2117ca 24%,#132b1d20 57%),linear-gradient(0deg,#081a12d9,transparent 26%)}
+.top{position:fixed;inset:24px 28px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.brand{font-size:13px;font-weight:850;letter-spacing:.11em;text-transform:uppercase;padding:12px 0;text-shadow:0 2px 6px #132218}
+.emblem{display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;vertical-align:middle;border:1px solid #d6f28e8a;border-radius:8px;color:var(--lime);font-size:14px}
+.toolbar{display:flex;gap:8px}
+button{font:inherit;cursor:pointer}
+.tool{border:1px solid var(--line);border-radius:11px;color:var(--text);background:var(--glass);padding:9px 13px;font-weight:700;white-space:nowrap}
+.tool:hover{background:#304c2e}
+button:focus-visible{outline:2px solid white;outline-offset:4px}
+.hud{position:fixed;left:50%;top:24px;transform:translateX(-50%);width:min(360px,39vw);background:var(--glass);border:1px solid var(--line);padding:11px 15px;border-radius:13px}
+.readout,.danger{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
+.readout strong,.danger strong{font-variant-numeric:tabular-nums;color:var(--text)}
+.track{margin:5px 0 7px;height:5px;border-radius:9px;background:#d3ecc02b;overflow:hidden}
+.track i{display:block;width:100%;height:100%;transform-origin:left;transform:scaleX(0);background:var(--lime)}
+.pips{display:flex;gap:4px}
+.pips i{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px #ddff7766}
+.pips i.used{background:#ecae71;box-shadow:none}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;padding:26px}
+.panel{pointer-events:auto;background:var(--glass);border:1px solid var(--line);padding:32px;border-radius:20px;max-width:440px;width:100%;box-shadow:0 20px 70px #05160c80;text-align:center}
+body[data-state="intro"] .overlay{place-items:center start;padding-left:clamp(28px,6.6vw,120px)}
+body[data-state="intro"] .panel{text-align:left;padding:0;max-width:480px;background:none;border:0;box-shadow:none}
+.byline{margin:0 0 12px;color:var(--lime);font-size:13px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+body[data-state="intro"] h1{font-size:clamp(48px,6.1vw,98px)}
+body[data-state="intro"] h1 span{white-space:nowrap}
+@media(max-width:680px){body[data-state="intro"] h1{font-size:clamp(45px,11vw,68px)}}
+h1,h2{font-weight:950;line-height:.96;letter-spacing:-.055em;margin:0;text-wrap:balance}
+h1{font-size:clamp(49px,6.65vw,112px)}
+h1 span{display:block;color:var(--lime)}
+h2{font-size:clamp(34px,5vw,62px)}
+.panel p{color:#e0e9ce;font-size:clamp(15px,1.35vw,19px);max-width:345px;margin:20px auto}
+body[data-state="intro"] .panel p{margin-left:0}
+.start{min-width:166px;padding:13px 22px;color:var(--ink);background:var(--lime);border:0;border-bottom:4px solid #9ab64d;border-radius:11px;font-size:17px;font-weight:850}
+.start:hover{background:#f0ffb3;transform:translateY(-1px)}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 17px;color:#e3eacc;font-size:12px}
+.panel .keys{justify-content:flex-start;margin-top:24px}
+kbd{display:inline-block;font:800 11px/1.2 system-ui,sans-serif;color:var(--text);padding:3px 5px;min-width:18px;text-align:center;border-radius:4px;border:1px solid #d4efaf55;background:#21371fb0}
+.bottom{position:fixed;bottom:19px;left:12px;right:12px;pointer-events:none}
+#feedback{position:fixed;left:50%;top:122px;transform:translateX(-50%);text-align:center;max-width:90vw;color:#fff4d2;padding:8px 14px;border:1px solid #ffedb34d;border-radius:20px;background:#53361ded;font-weight:800;pointer-events:none}
+#feedback[data-kind="dino"]{background:#244322ed}
+.version{position:fixed;right:18px;bottom:14px;color:#e0e9ce99;font-size:11px;letter-spacing:.04em;pointer-events:none}
+body:not([data-state="intro"]) .version{display:none}
+#flash{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 145px #f1903f99;opacity:0}
+#flash.hit{animation:flash .48s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+@media(max-width:680px){.top{inset:12px 12px auto}.brand{display:none}.toolbar{margin-left:auto}.tool{padding:7px 8px;font-size:12px}.hud{top:12px;left:12px;transform:none;width:min(205px,53vw);padding:7px 9px}.readout,.danger{font-size:11px}.track{margin:3px 0 4px}#feedback{top:90px;font-size:12px}body[data-state="intro"] .overlay{place-items:end start;padding:23px}body[data-state="intro"] .shade{background:linear-gradient(0deg,#091c13 3%,#091c13e8 26%,#091c1300 72%)}h1{font-size:clamp(44px,12vw,68px)}}
+@media(max-height:500px){body[data-state="intro"] .overlay{padding-top:62px}h1{font-size:clamp(36px,12vh,61px)}.panel p{margin-top:10px;margin-bottom:12px}.panel .keys{margin-top:12px}.bottom{bottom:8px}}
+.touch-controls,.touch-note{display:none}
+@media(any-pointer:coarse){
+  #hint,.panel .keys{display:none}
+  .touch-note{display:block;color:#e3eacc;font-size:14px;margin-top:12px}
+  .touch-controls{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;justify-content:space-between;gap:12px;pointer-events:none}
+  .touch-controls div{display:flex;gap:8px}
+  .touch-controls button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-height:56px;min-width:52px;padding:4px 8px;display:grid;place-content:center;background:#14281cf2;border:1px solid #cfe9b780;border-radius:13px;color:var(--text);font-size:12px;font-weight:800;text-align:center;line-height:1.05}
+  .touch-controls button span{font-size:24px;color:var(--lime)}
+  .touch-controls button:active,.touch-controls button.held{background:#436037;border-color:var(--lime)}
+  .top{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+  .hud{top:max(12px,env(safe-area-inset-top))}
+  body[data-state="intro"] .overlay{padding-bottom:max(23px,env(safe-area-inset-bottom))}
+  .tool{min-height:44px}
+}
+</style>
+<style>
+  body[data-state="intro"] .overlay {
+    display:flex; flex-direction:column; align-items:flex-start;
+    overflow-y:auto; overscroll-behavior:contain; pointer-events:auto;
+    padding-top:max(64px,calc(env(safe-area-inset-top) + 52px));
+    padding-bottom:max(24px,env(safe-area-inset-bottom));
+  }
+  body[data-state="intro"] .overlay > #intro { flex:none; margin-block:auto; }
+  body[data-state="intro"] .top { z-index:1; pointer-events:none; }
+  body[data-state="intro"] .toolbar { pointer-events:auto; }
+  body[data-state="intro"] h1 span { white-space:normal; }
+  #room-status { margin-block:.55rem; }
+  body[data-online-role] #hint span:last-child,
+  body[data-online-role="dino"] #hint span:nth-child(n+2),
+  body[data-online-role="dino"] #touch-controls > div:nth-child(2) { display: none; }
+</style>
+</head>
+<body data-state="intro">
+<canvas id="world" aria-label="Трёхмерная тропа в джунглях"></canvas>
+<div class="shade"></div>
+<div id="flash"></div>
+<header class="top">
+  <div class="brand"><span class="emblem" aria-hidden="true">↟</span>Emilia’s Dino Escape</div>
+  <div class="toolbar">
+    <button class="tool" id="sound" type="button" aria-pressed="true" aria-label="Звук">Звук ✓</button>
+    <button class="tool" id="pause" type="button" hidden>Пауза</button>
+  </div>
+</header>
+<section class="hud" id="hud" hidden aria-label="Ход игры">
+  <div class="readout"><span>До укрытия</span><strong id="remaining">950 м</strong></div>
+  <div class="track" role="progressbar" id="progress" aria-label="Путь до укрытия" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+  <div class="danger"><span id="gap">Динозавр в 8 м</span><span class="pips" id="pips" role="img" aria-label="Первые три столкновения безопасны"><i></i><i></i><i></i></span></div>
+</section>
+<div id="feedback" aria-live="polite" hidden></div>
+<div class="overlay" id="overlay">
+  <section class="panel" aria-labelledby="intro-title" id="intro">
+    <div class="byline">Игра по идее Эмилии</div>
+    <h1 id="intro-title">Emilia’s <span>Dino Escape</span></h1>
+    <p>Добеги до каменного укрытия. Динозавр бежит чуть быстрее и догонит тебя на прямой. Меняй полосу, прыгай через брёвна и пригибайся под ветками. Если увернёшься в последний момент, динозавр может врезаться в препятствие. На телефоне используй экранные кнопки, приседание нужно удерживать.</p>
+    <button class="start" id="start" type="button" disabled>Загрузка…</button>
+    <fieldset id="online" style="margin: .9rem 0; border: 1px solid #769360; border-radius: .6rem">
+      <legend>Вдвоём онлайн</legend>
+      <button class="tool" id="create-room" type="button">Создать комнату</button>
+      <form id="join-room" style="margin-top: .5rem">
+        <input id="room-code" aria-label="Четырёхзначный код комнаты" placeholder="4 цифры" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" autocomplete="off" required style="width: 9em">
+        <button class="tool" type="submit">Войти</button>
+      </form>
+      <p id="room-status" role="status" hidden></p>
+      <button class="tool" id="copy-code" type="button" hidden>Скопировать код</button>
+      <button class="tool" id="cancel-room" type="button" hidden>Отменить</button>
+    </fieldset>
+    <div class="touch-note">На телефоне: ← → смена полосы, ↑ прыжок. Удерживай ↓, чтобы пригнуться.</div>
+    <div class="keys">
+      <span><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> Полоса</span>
+      <span><kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Пробел</kbd> Прыжок</span>
+      <span><kbd>↓</kbd> / <kbd>S</kbd> Присесть</span>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="result-title" id="result" hidden>
+    <h2 id="result-title"></h2><p id="result-text"></p>
+    <button class="start" id="again" type="button"></button>
+    <button class="tool" id="leave-room" type="button" hidden>Выйти из комнаты</button>
+  </section>
+</div>
+<div class="version" aria-label="Версия игры 0.1.0">Версия 0.1.0</div>
+<div class="bottom keys" id="hint" hidden>
+ <span><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> Полоса</span>
+ <span><kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Пробел</kbd> Прыжок</span>
+ <span><kbd>↓</kbd> / <kbd>S</kbd> Присесть</span>
+ <span><kbd>Esc</kbd> Пауза</span>
+</div>
+<div class="touch-controls" id="touch-controls" role="group" aria-label="Управление на экране" hidden>
+  <div>
+    <button type="button" data-code="ArrowLeft"><span aria-hidden="true">←</span>Влево</button>
+    <button type="button" data-code="ArrowRight"><span aria-hidden="true">→</span>Вправо</button>
+  </div>
+  <div>
+    <button type="button" data-code="ArrowUp"><span aria-hidden="true">↑</span>Прыжок</button>
+    <button type="button" data-code="ArrowDown"><span aria-hidden="true">↓</span>Присесть</button>
+  </div>
+</div>
+<script type="module">
+const el = (id) => document.getElementById(id);
+try {
+  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js')
+    .catch(() => import('https://unpkg.com/three@0.179.1/build/three.module.js'));
+  launch(THREE);
+} catch (error) {
+  console.error(error);
+  el('start').textContent = 'Перезагрузить';
+  el('start').disabled = false;
+  el('start').addEventListener('click', () => location.reload());
+  document.querySelector('#intro p').textContent = '3D-сцена не загрузилась. Проверь подключение к интернету и поддержку WebGL в браузере.';
+}
+function launch(T) {
+  const FINISH = 950;
+  const LANES = [-2.55, 0, 2.55];
+  const DELAY = 1.24;
+  const STEP = 1 / 120;
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xadcfc5);
+  scene.fog = new T.FogExp2(0x9ec8ad, .0165);
+  const camera = new T.PerspectiveCamera(54, 1, .1, 150);
+  const renderer = new T.WebGLRenderer({canvas:el('world'), antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.19;
+  scene.add(new T.HemisphereLight(0xffefbf, 0x507057, 2.25));
+  const sun = new T.DirectionalLight(0xffe6a3, 2.7);
+  sun.position.set(-10, 15, -12);
+  scene.add(sun);
+
+  const M = {};
+  const G = {
+    box:new T.BoxGeometry(1,1,1), ball:new T.SphereGeometry(1,12,8),
+    stone:new T.IcosahedronGeometry(1,1), tube:new T.CylinderGeometry(.8,1,1,8),
+    disk:new T.CircleGeometry(1,24), cone:new T.ConeGeometry(1,1,7)
+  };
+  function material(color) {
+    return M[color] ??= new T.MeshStandardMaterial({color, roughness:.87, flatShading:true, side:T.DoubleSide});
+  }
+  function part(parent, shape, color, x,y,z, a,b,c) {
+    const mesh = new T.Mesh(G[shape], material(color));
+    mesh.position.set(x,y,z);
+    mesh.scale.set(a,b,c);
+    parent.add(mesh);
+    return mesh;
+  }
+  function pivot(parent, x=0,y=0,z=0) {
+    const group = new T.Group();
+    group.position.set(x,y,z);
+    parent.add(group);
+    return group;
+  }
+  function bar(parent, color, ax,ay,az,bx,by,bz,r) {
+    const axis = new T.Vector3(bx-ax,by-ay,bz-az);
+    const mesh = part(parent,'tube',color,(ax+bx)/2,(ay+by)/2,(az+bz)/2,r,axis.length(),r);
+    mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize());
+    return mesh;
+  }
+  function shadow(parent, sx,sz,opacity) {
+    const mesh = new T.Mesh(G.disk,new T.MeshBasicMaterial({color:0x142016,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+    mesh.rotation.x = -Math.PI/2;
+    mesh.position.y = .022;
+    mesh.scale.set(sx,sz,1);
+    parent.add(mesh);
+    return mesh;
+  }
+  function rng(seed) {
+    return () => {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+  const geoLeaf = new T.BufferGeometry();
+  geoLeaf.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,0,  .28,.03,-.21,  .39,.11,0,  .28,.03,.21,
+    .62,.03,-.15,  .69,.1,0,  .62,.03,.15, 1,-.09,0
+  ],3));
+  geoLeaf.setIndex([0,2,1,0,3,2,1,2,5,1,5,4,2,3,6,2,6,5,4,5,7,5,6,7]);
+  geoLeaf.computeVertexNormals();
+  G.leaf = geoLeaf;
+
+  function plant(parent,x,z,size,random) {
+    const base = pivot(parent,x,.12,z);
+    const colors = [0x488b41,0x71a44a,0x21694c,0x9eba52];
+    for (let n=0;n<6;n++) {
+      const stem = pivot(base);
+      stem.rotation.y = n * Math.PI/3 + random()*.45;
+      const leaf = part(stem,'leaf',colors[n%4],0,0,0,size*(.85+random()*.4),size,size*.85);
+      leaf.rotation.z = .28 + random()*.78;
+    }
+  }
+  function tree(parent,x,z,h,random,palm) {
+    const base = pivot(parent,x,0,z);
+    if (palm) {
+      bar(base,0x815b39,0,0,0,.4,h*.58,.23,h*.038);
+      bar(base,0x9c7048,.4,h*.58,.23,.04,h,.45,h*.031);
+      for (let n=0;n<8;n++) {
+        const hinge = pivot(base,.04,h,.45);
+        hinge.rotation.y = n*Math.PI/4+random()*.42;
+        const leaf = part(hinge,'leaf',[0x306e47,0x5d9542,0x85ab48][n%3],0,0,0,h*.53,h*1.5,h*.34);
+        leaf.rotation.z = -.15+random()*.48;
+      }
+    } else {
+      bar(base,0x685338,0,0,0,-.17,h*.98,0,h*.075);
+      for (let n=0;n<3;n++) {
+        const angle = n*2.1;
+        const dx = Math.cos(angle)*h*.19;
+        const dz = Math.sin(angle)*h*.19;
+        bar(base,0x786040,0,h*.49,0,dx,h*.78,dz,h*.034);
+        part(base,'stone',[0x295c45,0x428951,0x72a85a][n],dx,h*(.82+n*.07),dz,h*.29,h*.17,h*.25);
+      }
+    }
+  }
+  const terrain = [];
+  const randomScenery = rng(2);
+  for (let section=0;section<9;section++) {
+    const chunk = pivot(scene);
+    terrain.push(chunk);
+    part(chunk,'box',section%2 ? 0x516f41 : 0x547445,0,-.23,-10,79,.36,20.05);
+    part(chunk,'box',section%2 ? 0xb68b53 : 0xb88e55,0,-.095,-10,8.35,.17,20.05);
+    for (const side of [-1,1]) {
+      part(chunk,'box',0x85924e,side*4.4,-.052,-10,.54,.11,20.05);
+      for (let i=0;i<5;i++) {
+        const z = -i*4.15 - randomScenery()*3;
+        const x = side*(5.55+randomScenery()*2.9);
+        if (i%2 === (section%2)) tree(chunk,x,z,4.4+randomScenery()*3,randomScenery,i%3!==0);
+        plant(chunk,side*(4.83+randomScenery()*1.85),z-.7,.7+randomScenery()*.85,randomScenery);
+        plant(chunk,side*(7.8+randomScenery()*4.1),z-1.6,1+randomScenery(),randomScenery);
+        part(chunk,'stone',0x68826a,side*(4.85+randomScenery()*2),.12,z+1,.32+randomScenery()*.48,.22,.33);
+        if (i%2===0) tree(chunk,side*(11+randomScenery()*9),z,6+randomScenery()*4,randomScenery,i%4===0);
+        const pebble = part(chunk,'stone',i%2 ? 0xa57d50 : 0xc99d60,side*randomScenery()*3.9,.013,z,.15+randomScenery()*.28,.018,.13);
+        pebble.rotation.y = randomScenery()*Math.PI;
+      }
+      for(let lane=0;lane<2;lane++) {
+        if (side===1) continue;
+        for(let i=0;i<4;i++) part(chunk,'box',0xcda569,(lane-.5)*2.55,.003,-i*5-2,.052,.009,.8);
+      }
+    }
+  }
+
+  const hero = pivot(scene);
+  const heroBody = pivot(hero);
+  const heroShadow = shadow(hero,.57,.60,.29);
+  const shirt = 0xff9a38, shorts = 0x274455, skin = 0xd69565, leather = 0x32463c;
+  part(heroBody,'ball',shorts,0,.86,0,.37,.31,.25);
+  part(heroBody,'ball',shirt,0,1.28,-.04,.42,.49,.29);
+  part(heroBody,'ball',skin,0,1.91,-.085,.27,.29,.26);
+  part(heroBody,'ball',0x3e3029,0,2.025,-.065,.284,.19,.272);
+  part(heroBody,'ball',0xdbed9f,0,1.99,.045,.31,.11,.26);
+  part(heroBody,'ball',0xdbed9f,0,1.98,-.28,.25,.041,.19);
+  part(heroBody,'box',leather,0,1.31,.247,.46,.58,.22);
+  part(heroBody,'box',0x8ac56b,0,1.28,.366,.32,.28,.035);
+  part(heroBody,'box',0xe8c874,0,1.35,.393,.14,.08,.019);
+  const arms = [], legs = [];
+  for (const side of [-1,1]) {
+    const arm = pivot(heroBody,side*.36,1.52,-.035);
+    bar(arm,shirt,0,0,0,side*.12,-.29,0,.11);
+    bar(arm,skin,side*.12,-.28,0,side*.13,-.51,-.15,.077);
+    part(arm,'ball',skin,side*.13,-.51,-.15,.081,.09,.08);
+    arms.push(arm);
+    const leg = pivot(heroBody,side*.185,.87,0);
+    bar(leg,shorts,0,0,0,0,-.35,-.015,.15);
+    const shin = pivot(leg,0,-.33,0);
+    bar(shin,skin,0,0,0,0,-.34,.016,.093);
+    part(shin,'ball',leather,0,-.4,-.074,.133,.107,.219);
+    part(shin,'box',0xead8a2,0,-.47,-.07,.205,.048,.29);
+    legs.push({leg,shin});
+  }
+
+  const dino = pivot(scene);
+  const dinoModel = pivot(dino);
+  shadow(dino,1.09,1.93,.35);
+  const green=0x6da841, dark=0x3c7636, belly=0xcdc078, ridge=0xa35033;
+  part(dinoModel,'ball',green,0,1.59,.01,.81,.76,1.11);
+  part(dinoModel,'ball',belly,0,1.3,-.24,.63,.46,.89);
+  const torso = part(dinoModel,'ball',dark,0,1.97,-.41,.7,.62,.86);
+  torso.rotation.x = -.35;
+  part(dinoModel,'ball',green,0,2.18,-.75,.6,.7,.68);
+  const head = pivot(dinoModel,0,2.55,-.89);
+  part(head,'ball',green,0,.18,-.18,.69,.65,.82);
+  part(head,'ball',0x8db252,0,.058,-.79,.57,.43,.65);
+  part(head,'ball',0x442f27,0,-.22,-.85,.49,.142,.57);
+  const jaw = pivot(head,0,-.19,-.21);
+  part(jaw,'ball',belly,0,-.15,-.52,.46,.15,.61);
+  const tail = pivot(dinoModel,0,1.52,.65);
+  bar(tail,green,0,0,0,0,-.06,.87,.41);
+  bar(tail,dark,0,-.06,.69,0,.06,1.58,.29);
+  bar(tail,green,0,.055,1.46,0,.35,2.4,.15);
+  for(let n=0;n<6;n++){
+    const scale=1-n*.092;
+    const spine=part(n<2?dinoModel:tail,'cone',ridge,0,n<2?2.36-n*.08:.29,n<2?-.23+n*.47:(n-2)*.49,.175*scale,.36*scale,.21*scale);
+    spine.rotation.x=-.24;
+  }
+  const dinoLegs=[];
+  for(const s of [-1,1]) {
+    part(head,'ball',0xf3cb63,s*.53,.29,-.53,.17,.19,.15);
+    part(head,'ball',0x152316,s*.648,.295,-.57,.055,.12,.064);
+    part(head,'ball',0x426b34,s*.30,.23,-1.23,.092,.057,.058);
+    for(let n=0;n<3;n++){
+      const tooth=part(head,'cone',0xfff0cc,s*(.42-n*.038),-.26,-.73-n*.19,.053,.16,.06);
+      tooth.rotation.z=Math.PI;
+    }
+    const arm=pivot(dinoModel,s*.48,1.69,-.88);
+    bar(arm,dark,0,0,0,s*.14,-.27,-.23,.105);
+    bar(arm,green,s*.14,-.27,-.23,s*.12,-.27,-.47,.07);
+    const leg=pivot(dinoModel,s*.53,1.33,.24);
+    part(leg,'ball',dark,s*.14,-.31,-.02,.37,.55,.44);
+    const shin=pivot(leg,s*.17,-.55,0);
+    bar(shin,green,0,0,0,s*.07,-.52,.06,.18);
+    part(shin,'ball',dark,s*.07,-.56,-.22,.25,.18,.42);
+    for(let n=-1;n<=1;n++) part(shin,'ball',belly,s*.07+n*.13,-.59,-.57,.053,.052,.11);
+    dinoLegs.push({leg,shin});
+  }
+
+  const obstacles = [];
+  const randomCourse = rng(812874);
+  function obstacle(kind,lane,distance) {
+    const group = pivot(scene,LANES[lane]);
+    const depth = {log:.36,branch:.27,rock:.65}[kind];
+    if(kind==='log') {
+      shadow(group,1.05,.46,.29);
+      part(group,'tube',0x855436,0,.32,0,.35,1.92,.36).rotation.z=Math.PI/2;
+      for(const side of [-1,1]) {
+        part(group,'tube',0xe8a45b,side*.95,.32,0,.295,.06,.295).rotation.z=Math.PI/2;
+        part(group,'tube',0x98603c,side*.986,.32,0,.177,.012,.177).rotation.z=Math.PI/2;
+        part(group,'tube',0xf3bd70,side*.995,.32,0,.103,.012,.103).rotation.z=Math.PI/2;
+      }
+    } else if(kind==='rock') {
+      shadow(group,1.07,.72,.28);
+      part(group,'stone',0x778481,0,.76,0,.91,1,.75).rotation.set(.16,.42,.23);
+      part(group,'stone',0xa3aa8f,-.2,1.35,.03,.52,.33,.41);
+      part(group,'stone',0x6a8b4a,.49,.42,.3,.44,.32,.44);
+    } else {
+      shadow(group,1,.38,.30);
+      bar(group,0x684d30,-.99,.04,.18,-1.03,1.77,.04,.17);
+      bar(group,0x8e5c34,1,.04,.045,.94,1.75,-.10,.14);
+      bar(group,0x8c6339,-1.07,1.52,.04,1.06,1.49,-.02,.23);
+      bar(group,0x8c6339,-.35,1.49,.03,-.52,1.04,.11,.08);
+      for(let n=0;n<4;n++){
+        const leaf=part(group,'leaf',n%2?0x729f48:0x43894f,-.88+n*.53,1.70,.03,.58,.65,.59);
+        leaf.rotation.set(0,n*2.7,.32);
+      }
+    }
+    obstacles.push({group,kind,lane,distance,depth,heroHit:false,dinoHit:false});
+  }
+  obstacle('log',1,27);
+  obstacle('branch',1,53);
+  obstacle('rock',1,78);
+  const kinds=['log','branch','rock'];
+  for(let distance=102,row=0;distance<FINISH-29;row++){
+    const lane=row%4===0 ? 1 : Math.floor(randomCourse()*3);
+    obstacle(kinds[Math.floor(randomCourse()*3)],lane,distance);
+    if(row%3===2 || (row>10 && row%3===0)) obstacle(kinds[(row+1)%3],(lane+1+row%2)%3,distance);
+    distance+=21+randomCourse()*8+Math.min(row*.12,3);
+  }
+
+  const shelter=pivot(scene);
+  part(shelter,'box',0x172b27,0,1.7,-2.16,7,3.8,.33);
+  for(const s of [-1,1]) {
+    part(shelter,'stone',0x7f8e71,s*3.48,.78,0,1.2,1.18,1.47).rotation.y=s*.34;
+    part(shelter,'stone',0x8d9c7d,s*3.36,2.1,-.03,1.03,1.38,1.1).rotation.z=s*.12;
+    part(shelter,'stone',0x557747,s*3.2,3.04,.33,.96,.46,.92);
+    part(shelter,'ball',0xffcc66,s*2.8,1.72,.88,.13,.18,.13).material=new T.MeshBasicMaterial({color:0xffe6a2});
+  }
+  for(let i=0;i<5;i++){
+    part(shelter,'stone',i%2?0xa4ad8c:0x869a78,i*1.52-3.04,3.62+(2-Math.abs(2-i))*.13,-.22,1.16,.83,1.45).rotation.y=i*.63;
+  }
+  const signCanvas=document.createElement('canvas');
+  signCanvas.width=512;
+  signCanvas.height=128;
+  const pen=signCanvas.getContext('2d');
+  pen.fillStyle='#192e22'; pen.fillRect(0,0,512,128);
+  pen.strokeStyle='#d5ed86'; pen.lineWidth=7; pen.strokeRect(10,10,492,108);
+  pen.fillStyle='#efffc1'; pen.textAlign='center'; pen.textBaseline='middle';
+  pen.font='900 60px system-ui'; pen.fillText('УКРЫТИЕ',256,65);
+  const signTexture=new T.CanvasTexture(signCanvas);
+  signTexture.colorSpace=T.SRGBColorSpace;
+  const sign=new T.Mesh(new T.PlaneGeometry(3.12,.78),new T.MeshBasicMaterial({map:signTexture}));
+  sign.position.set(0,3.53,1.285);
+  shelter.add(sign);
+
+  const game={};
+  const keys=new Set();
+  const crouchPointers=new Set();
+  const hud=el('hud'), feedback=el('feedback');
+  const roomServer='wss://'+location.host;
+  const syncFields=['time','distance','dinoDistance','lane','x','dinoX','dinoLane',
+    'flight','pose','hits','heroStride','dinoStride','gap','dinoHits','heroBoostUntil'];
+  let room=null, nextSync=0;
+  let audio, muted=false;
+  try { muted=localStorage.getItem('dinosaur-muted')==='true'; } catch {}
+
+  function changeState(state) {
+    game.state=state;
+    document.body.dataset.state=state;
+    el('overlay').hidden=state==='running';
+    el('intro').hidden=state!=='intro';
+    el('result').hidden=state==='intro'||state==='running';
+    hud.hidden=state==='intro';
+    el('hint').hidden=state!=='running';
+    el('touch-controls').hidden=state!=='running';
+    if(state!=='running') {
+      crouchPointers.clear();
+      el('touch-controls').querySelector('.held')?.classList.remove('held');
+    }
+    el('pause').hidden=!!room || (state!=='running'&&state!=='paused');
+    el('pause').textContent=state==='paused'?'Продолжить':'Пауза';
+  }
+  function reset() {
+    Object.assign(game,{
+      time:0,distance:0,dinoDistance:-7.9,lane:1,x:0,dinoX:-1.72,dinoLane:1,turns:[],turnIndex:0,
+      flight:0,vertical:0,crouch:false,pose:0,slowUntil:0,dinoSlowUntil:0,hits:0,dinoHits:0,
+      feedbackUntil:0,heroStride:0,dinoStride:0,gap:7.9,flashUntil:0,heroBoostUntil:0
+    });
+    for(const obs of obstacles) {
+      obs.heroHit=false;
+      obs.heroCleared=false;
+      obs.dinoHit=false;
+    }
+    keys.clear();
+    feedback.hidden=true;
+    updateHud();
+  }
+  function updateHud() {
+    const progress=T.MathUtils.clamp(game.distance/FINISH,0,1);
+    el('remaining').textContent=Math.ceil(Math.max(0,FINISH-game.distance))+' м';
+    el('fill').style.transform='scaleX('+progress+')';
+    el('progress').setAttribute('aria-valuenow',Math.floor(progress*100));
+    el('gap').textContent=(room?.dino?'Беглец в ':'Динозавр в ')+Math.max(1,Math.round(game.gap))+' м';
+    const protection=Math.max(0,3-game.hits);
+    el('pips').setAttribute('aria-label','Столкновений с защитой от поимки осталось: '+protection);
+    for(const [i,pip] of Array.from(el('pips').children).entries()) pip.classList.toggle('used',i<game.hits);
+  }
+  function soundUI() {
+    el('sound').textContent=muted?'Звук ×':'Звук ✓';
+    el('sound').setAttribute('aria-pressed',String(!muted));
+  }
+  function unlockAudio() {
+    if(muted) return;
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio) return;
+    audio??=new Audio();
+    if(audio.state==='suspended') audio.resume().catch(()=>{});
+  }
+  function tone(startHz,endHz,length,type='sine',volume=.09,delay=0) {
+    if(muted || !audio || audio.state!=='running') return;
+    const now=audio.currentTime+delay;
+    const osc=audio.createOscillator(),gain=audio.createGain();
+    osc.type=type;
+    osc.frequency.setValueAtTime(startHz,now);
+    osc.frequency.exponentialRampToValueAtTime(endHz,now+length);
+    gain.gain.setValueAtTime(.001,now);
+    gain.gain.exponentialRampToValueAtTime(volume,now+.017);
+    gain.gain.exponentialRampToValueAtTime(.001,now+length);
+    osc.connect(gain); gain.connect(audio.destination);
+    osc.start(now); osc.stop(now+length);
+  }
+  function report(message,kind) {
+    feedback.textContent=message;
+    feedback.dataset.kind=kind;
+    feedback.hidden=false;
+    game.feedbackUntil=game.time+1.35;
+  }
+  function start() {
+    unlockAudio();
+    reset();
+    changeState('running');
+    document.activeElement?.blur();
+    tone(340,500,.17);
+  }
+  function roomStatus(message) {
+    el('room-status').hidden=!message;
+    el('room-status').textContent=message;
+  }
+  function send(data) {
+    if(room?.socket.readyState===WebSocket.OPEN) room.socket.send(JSON.stringify(data));
+  }
+  function leaveRoom(message='') {
+    const previous=room;
+    clearTimeout(previous?.retryTimer);
+    if(previous?.host) send({type:'cancel'});
+    room=null;
+    delete document.body.dataset.onlineRole;
+    previous?.socket.close();
+    el('leave-room').hidden=true;
+    el('cancel-room').hidden=true;
+    el('copy-code').hidden=true;
+    el('start').disabled=false;
+    reset();
+    changeState('intro');
+    roomStatus(message);
+  }
+  function beginRound(hostDino) {
+    room.started=true;
+    room.hostDino=hostDino;
+    room.dino=hostDino===room.host;
+    document.body.dataset.onlineRole=room.dino?'dino':'runner';
+    room.remoteCrouch=false;
+    room.sentCrouch=false;
+    nextSync=0;
+    start();
+    report(room.dino?'Ты динозавр! Лови беглеца.':'Ты беглец! Беги к укрытию.','hero');
+  }
+  function nextRound() {
+    const hostDino=!room.hostDino;
+    send({type:'round',hostDino});
+    beginRound(hostDino);
+  }
+  function connectRoom(code, create) {
+    if(room) leaveRoom();
+    unlockAudio();
+    if(location.protocol!=='https:') {
+      roomStatus('Онлайн-режим доступен на опубликованной странице.');
+      return;
+    }
+    room={code,host:create,hostDino:true,token:create?crypto.randomUUID():null,attempts:0};
+    el('start').disabled=true;
+    el('cancel-room').hidden=false;
+    roomStatus('Подключение…');
+    openRoomSocket(create?'create':'join');
+  }
+  function randomCode() {
+    let number;
+    do { number=crypto.getRandomValues(new Uint16Array(1))[0]; } while(number>=60000);
+    return String(number%10000).padStart(4,'0');
+  }
+  function openRoomSocket(mode) {
+    const current=room;
+    const socket=new WebSocket(roomServer+'/room/'+current.code+'?mode='+mode,
+      current.host?['host.'+current.token]:[]);
+    current.socket=socket;
+    socket.addEventListener('message',event=>{
+      if(room?.socket!==socket) return;
+      const data=JSON.parse(event.data);
+      if(data.type==='seat') {
+        current.confirmed=true;
+        current.retryUntil=0;
+        el('copy-code').hidden=!current.host;
+        roomStatus(current.host?'Код комнаты: '+current.code+' · Ждём второго игрока…':'Ждём начала…');
+      } else if(data.type==='ready' && room.host) {
+        nextRound();
+      } else if(data.type==='round' && !room.host) {
+        beginRound(data.hostDino);
+      } else if(data.type==='input' && room.host && game.state==='running') {
+        if(data.action==='crouch'||data.action==='stand') room.remoteCrouch=data.action==='crouch';
+        else applyAction(data.action,!room.dino);
+      } else if(data.type==='state' && !room.host && game.state==='running') {
+        syncFields.forEach((field,index)=>{game[field]=data.values[index];});
+        if(data.result) finish(data.result);
+      } else if(data.type==='unavailable') {
+        if(mode==='create' && ++current.attempts<8) {
+          current.code=randomCode();
+          openRoomSocket('create');
+        } else {
+          leaveRoom('Комната закрыта или занята. Создай новую или проверь код.');
+        }
+      } else if(data.type==='left') {
+        leaveRoom('Второй игрок вышел.');
+      }
+    });
+    socket.addEventListener('close',()=>{
+      if(room?.socket!==socket) return;
+      if(current.host && current.confirmed && !current.started) {
+        current.retryUntil ||= Date.now()+300000;
+        roomStatus('Код комнаты: '+current.code+' · Восстанавливаем соединение…');
+        clearTimeout(current.retryTimer);
+        if(!document.hidden) current.retryTimer=setTimeout(restoreWaitingRoom,1000);
+      } else {
+        leaveRoom('Соединение прервано. Войди в комнату снова.');
+      }
+    });
+  }
+  function restoreWaitingRoom() {
+    if(!room?.host || !room.confirmed || room.started || document.hidden) return;
+    if(room.retryUntil && Date.now()>room.retryUntil) {
+      leaveRoom('Время ожидания истекло. Создай новую комнату.');
+      return;
+    }
+    if(room.socket.readyState>=WebSocket.CLOSING) openRoomSocket('resume');
+  }
+  function finish(state) {
+    if(room?.host) sendSnapshot(state);
+    keys.clear();
+    feedback.hidden=true;
+    changeState(state);
+    const win=state==='won';
+    el('result-title').textContent=win?'Ты в укрытии!':'Динозавр догнал!';
+    el('result-text').textContent=win
+      ? 'Путь пройден за '+Math.round(game.time)+' с. Динозавр остался снаружи.'
+      : 'Пройдено '+Math.floor(game.distance)+' м из '+FINISH+' м.';
+    el('again').textContent=win?'Сыграть ещё':'Попробовать снова';
+    if(room) {
+      const localWin=room.dino?!win:win;
+      el('result-title').textContent=localWin?'Ты выиграл!':'Победил второй игрок!';
+      el('result-text').textContent=win?'Беглец добрался до укрытия.':'Динозавр поймал беглеца.';
+      if(!room.host) {
+        el('result-text').textContent+=' Подожди, пока создатель комнаты поменяет роли. Следующий раунд начнётся автоматически.';
+      }
+      el('again').textContent='Поменяться ролями';
+    }
+    el('again').hidden=!!room&&!room.host;
+    el('leave-room').hidden=!room;
+    (el('again').hidden?el('leave-room'):el('again')).focus();
+    if(win) [392,494,587,784].forEach((note,i)=>tone(note,note,.26,'sine',.10,i*.11));
+    else tone(185,55,.43,'triangle',.14);
+  }
+  function pause() {
+    if(room) return;
+    if(game.state==='running') {
+      keys.clear();
+      changeState('paused');
+      el('result-title').textContent='Пауза';
+      el('result-text').textContent='Погоня продолжится с этого места.';
+      el('again').textContent='Продолжить';
+      el('again').focus();
+    } else if(game.state==='paused') {
+      keys.clear();
+      changeState('running');
+      document.activeElement?.blur();
+    }
+  }
+
+  const left=['ArrowLeft','KeyA'],right=['ArrowRight','KeyD'];
+  const jump=['ArrowUp','KeyW','Space'],down=['ArrowDown','KeyS'];
+  const controls=new Set([...left,...right,...jump,...down]);
+  function keydown(event) {
+    const code=event.code;
+    if(code==='Escape') {
+      if(!event.repeat) pause();
+      return;
+    }
+    if(game.state!=='running' || !controls.has(code)) return;
+    event.preventDefault();
+    keys.add(code);
+    if(!event.repeat) performAction(code);
+  }
+  function holdingCrouch() {
+    return crouchPointers.size>0 || down.some(code=>keys.has(code));
+  }
+  function performAction(code) {
+    if(room) {
+      const action=left.includes(code)?'left':right.includes(code)?'right':jump.includes(code)?'jump':null;
+      if(!action || (room.dino&&action==='jump')) return;
+      if(room.host) applyAction(action,room.dino);
+      else send({type:'input',action});
+      return;
+    }
+    if(left.includes(code)||right.includes(code)) {
+      const next=T.MathUtils.clamp(game.lane+(left.includes(code)?-1:1),0,2);
+      if(next!==game.lane) {
+        game.lane=next;
+        game.turns.push({time:game.time+DELAY,lane:next});
+      }
+    }
+    if(jump.includes(code) && game.flight===0 && !holdingCrouch()) {
+      game.vertical=7.65;
+      game.flight=.002;
+      tone(280,650,.16,'triangle',.055);
+    }
+  }
+  function applyAction(action,dino) {
+    if(action==='left'||action==='right') {
+      const field=dino?'dinoLane':'lane';
+      game[field]=T.MathUtils.clamp(game[field]+(action==='left'?-1:1),0,2);
+    } else if(action==='jump'&&!dino&&game.flight===0&&!game.crouch) {
+      game.vertical=7.65;
+      game.flight=.002;
+    }
+  }
+  function sendSnapshot(result=null) {
+    send({type:'state',values:syncFields.map(field=>game[field]),result});
+  }
+
+  function overlaps(before,after,center,depth) {
+    return before<=center+depth && after>=center-depth;
+  }
+  function collisions(heroBefore,dinoBefore) {
+    for(const obs of obstacles) {
+      const relative=obs.distance-game.distance;
+      if(relative>3||relative<-25) continue;
+      const center=LANES[obs.lane];
+      const avoids=(obs.kind==='log' && game.flight>.63) || (obs.kind==='branch' && game.crouch);
+      if(!obs.heroCleared && avoids && Math.abs(center-game.x)<1.07
+        && overlaps(heroBefore,game.distance,obs.distance,obs.depth+.17)) {
+        obs.heroCleared=true;
+        game.heroBoostUntil=game.time+1.1;
+      }
+      if(!obs.heroHit && !avoids && Math.abs(center-game.x)<1.07
+        && overlaps(heroBefore,game.distance,obs.distance,obs.depth+.17)) {
+        obs.heroHit=true;
+        game.hits++;
+        game.slowUntil=game.time+.95;
+        game.flashUntil=game.time+.45;
+        report(room?.dino?'Беглец врезался!':'Ты врезался!','hero');
+        el('flash').classList.remove('hit');
+        void el('flash').offsetWidth;
+        el('flash').classList.add('hit');
+        tone(148,68,.22,'triangle',.12);
+      }
+      if(!obs.dinoHit && Math.abs(center-game.dinoX)<1.22
+        && overlaps(dinoBefore,game.dinoDistance,obs.distance,obs.depth+.41)) {
+        obs.dinoHit=true;
+        game.dinoHits++;
+        game.dinoSlowUntil=game.time+.52;
+        if(game.time>=game.flashUntil) report(room?.dino?'Ты врезался!':'Динозавр врезался!','dino');
+        tone(112,38,.30,'sine',.18);
+      }
+    }
+  }
+  function step(dt) {
+    game.time+=dt;
+    const turn=game.turns[game.turnIndex];
+    if(turn && turn.time<=game.time) {
+      game.dinoLane=turn.lane;
+      game.turnIndex++;
+    }
+    game.x=T.MathUtils.lerp(game.x,LANES[game.lane],1-Math.exp(-13*dt));
+    const dinoTarget=LANES[game.dinoLane]-(game.dinoLane===1?.23:0);
+    game.dinoX=T.MathUtils.lerp(game.dinoX,dinoTarget,1-Math.exp(-7*dt));
+    if(game.flight>0) {
+      game.vertical-=20*dt;
+      game.flight=Math.max(0,game.flight+game.vertical*dt);
+    }
+    game.crouch=game.flight===0 && (room?.dino?room.remoteCrouch:holdingCrouch());
+    game.pose=T.MathUtils.lerp(game.pose,Number(game.crouch),1-Math.exp(-24*dt));
+    const base=12.5+Math.min(game.time,65)*.11;
+    const heroSpeed=base*(game.time<game.slowUntil ? .31 : game.time<game.heroBoostUntil ? 1.18 : 1);
+    const dinoSpeed=(base+(room ? .85 : .36))*(game.time<game.dinoSlowUntil ? .44 : 1);
+    const before=game.distance,dinoBefore=game.dinoDistance;
+    game.distance=Math.min(FINISH,game.distance+heroSpeed*dt);
+    const protectedStumble=game.hits>0 && game.hits<=3 && game.time<game.slowUntil;
+    const safeGap=protectedStumble?2.45:0;
+    game.dinoDistance=Math.max(game.distance-16,Math.min(game.distance-safeGap,game.dinoDistance+dinoSpeed*dt));
+    game.gap=game.distance-game.dinoDistance;
+    game.heroStride+=heroSpeed*1.05*dt;
+    game.dinoStride+=dinoSpeed*.74*dt;
+    collisions(before,dinoBefore);
+    if(game.time>=game.feedbackUntil) feedback.hidden=true;
+    if(game.distance>=FINISH) finish('won');
+    else if(!protectedStumble && game.gap<2.1 && Math.abs(game.x-game.dinoX)<1.15) finish('lost');
+  }
+
+  function draw() {
+    const distance=game.distance;
+    const firstChunk=Math.floor((distance-21)/20);
+    const flank=window.innerWidth<700?.5:1;
+    for(let i=0;i<terrain.length;i++){
+      const segment=firstChunk+((i-firstChunk)%terrain.length+terrain.length)%terrain.length;
+      terrain[i].position.z=distance-segment*20;
+    }
+    for(const obs of obstacles) {
+      const z=distance-obs.distance;
+      obs.group.visible=z>-100 && z<19;
+      if(obs.group.visible) obs.group.position.z=z;
+    }
+    shelter.position.z=distance-FINISH;
+    shelter.visible=shelter.position.z>-106;
+    hero.position.x=game.x;
+    heroBody.position.y=game.flight+(game.flight || game.state==='intro'?0:Math.abs(Math.sin(game.heroStride))*.066);
+    heroBody.scale.y=1-game.pose*.51;
+    heroBody.rotation.x=-game.pose*.45;
+    heroBody.rotation.z=T.MathUtils.clamp((game.x-LANES[game.lane])*.18,-.21,.21);
+    heroShadow.material.opacity=.3-game.flight*.13;
+    for(let i=0;i<2;i++) {
+      const stride=Math.sin(game.heroStride+i*Math.PI);
+      arms[i].rotation.x=game.flight ? -.72 : -stride*.72;
+      legs[i].leg.rotation.x=game.flight ? (i===0?-.63:.73) : stride*.76;
+      legs[i].shin.rotation.x=game.flight ? .58 : Math.max(0,-stride)*.78+.07;
+    }
+    dino.position.set(game.dinoX,0,game.gap);
+    dino.rotation.y=T.MathUtils.clamp((game.dinoX-LANES[game.dinoLane])*.13,-.32,.32);
+    dinoModel.position.y=Math.abs(Math.sin(game.dinoStride))*.12;
+    tail.rotation.y=Math.sin(game.dinoStride)*.21;
+    head.rotation.x=Math.sin(game.dinoStride*2)*.048;
+    jaw.rotation.x=-.04-Math.max(0,Math.sin(game.dinoStride*.46))*.19;
+    for(let i=0;i<2;i++) {
+      const stride=Math.sin(game.dinoStride+i*Math.PI);
+      dinoLegs[i].leg.rotation.x=stride*.54;
+      dinoLegs[i].shin.rotation.x=Math.max(0,-stride)*.41;
+    }
+    if(game.state==='intro') {
+      camera.position.set(4.05*flank,6.45,14.4);
+      camera.lookAt(-4.3*flank,1.35,1.7);
+    } else {
+      camera.position.set(1.75*flank+game.x*.14,7.3,Math.max(15.15,game.gap+7));
+      camera.lookAt(game.x*.15,1.1,-2.8);
+    }
+    renderer.render(scene,camera);
+  }
+  function resize() {
+    camera.aspect=window.innerWidth/window.innerHeight;
+    camera.fov=camera.aspect<.94?68:58;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight,false);
+    draw();
+  }
+
+  el('start').addEventListener('click',start);
+  el('pause').addEventListener('click',pause);
+  el('again').addEventListener('click',()=>room?nextRound():game.state==='paused'?pause():start());
+  el('leave-room').addEventListener('click',()=>leaveRoom());
+  el('cancel-room').addEventListener('click',()=>leaveRoom());
+  el('copy-code').addEventListener('click',async()=>{
+    const code=room?.code;
+    if(!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      if(room?.code===code && room.socket.readyState===WebSocket.OPEN) {
+        roomStatus('Код скопирован: '+code+' · Ждём второго игрока…');
+      }
+    } catch {
+      if(room?.code===code) roomStatus('Код комнаты: '+code+' · Выдели код и скопируй его.');
+    }
+  });
+  el('create-room').addEventListener('click',()=>{
+    connectRoom(randomCode(),true);
+  });
+  el('join-room').addEventListener('submit',event=>{
+    event.preventDefault();
+    connectRoom(el('room-code').value.toLowerCase(),false);
+  });
+  el('sound').addEventListener('click',()=>{
+    muted=!muted;
+    try{localStorage.setItem('dinosaur-muted',String(muted));}catch{}
+    soundUI();
+    if(!muted) {
+      unlockAudio();
+      tone(480,600,.12);
+    }
+  });
+  for(const button of el('touch-controls').querySelectorAll('button')) {
+    const code=button.dataset.code;
+    button.addEventListener('pointerdown',event=>{
+      if(game.state!=='running' || event.button!==0) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      if(code==='ArrowDown') {
+        crouchPointers.add(event.pointerId);
+        button.classList.add('held');
+      } else {
+        performAction(code);
+      }
+    });
+    function release(event) {
+      if(code!=='ArrowDown') return;
+      crouchPointers.delete(event.pointerId);
+      if(!crouchPointers.size) button.classList.remove('held');
+    }
+    for(const name of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(name,release);
+    button.addEventListener('contextmenu',event=>event.preventDefault());
+    button.addEventListener('click',event=>{
+      if(event.detail!==0 || game.state!=='running') return;
+      if(code==='ArrowDown') {
+        if(crouchPointers.has('activation')) crouchPointers.delete('activation');
+        else crouchPointers.add('activation');
+        button.classList.toggle('held',crouchPointers.size>0);
+      } else performAction(code);
+    });
+  }
+  window.addEventListener('keydown',keydown);
+  window.addEventListener('keyup',event=>keys.delete(event.code));
+  window.addEventListener('blur',()=>{
+    if(room) { keys.clear(); crouchPointers.clear(); }
+    else if(game.state==='running') pause();
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&game.state==='running') pause();
+    else restoreWaitingRoom();
+  });
+  window.addEventListener('pageshow',restoreWaitingRoom);
+  window.addEventListener('online',restoreWaitingRoom);
+  window.addEventListener('resize',resize);
+  reset();
+  changeState('intro');
+  soundUI();
+  resize();
+  el('start').textContent='Бежать';
+  el('start').disabled=false;
+  let previous,accumulator=0,nextHud=0;
+  function frame(now) {
+    const dt=Math.min(.08,(now-(previous??now))/1000);
+    previous=now;
+    if(game.state==='running') {
+      accumulator+=dt;
+      while(accumulator>=STEP && game.state==='running') {
+        if(!room || room.host) step(STEP);
+        accumulator-=STEP;
+      }
+      if(room && game.state==='running') {
+        if(room.host && now>=nextSync) {
+          sendSnapshot();
+          nextSync=now+80;
+        } else if(!room.host && !room.dino && room.sentCrouch!==holdingCrouch()) {
+          room.sentCrouch=holdingCrouch();
+          send({type:'input',action:room.sentCrouch?'crouch':'stand'});
+        }
+      }
+      if(now>=nextHud || game.state!=='running') {
+        updateHud();
+        nextHud=now+100;
+      }
+    } else {
+      accumulator=0;
+      if(game.state==='intro') {
+        game.heroStride=now*.0051;
+        game.dinoStride=now*.0037;
+      }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
